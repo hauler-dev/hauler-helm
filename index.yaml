@@ -4,6 +4,28 @@ entries:
   - annotations:
       classification: UNCLASSIFIED
     apiVersion: v2
+    appVersion: 2.2.0
+    created: "2026-12-24T17:12:57.739854293Z"
+    description: Hauler Helm Chart - Airgap Swiss Army Knife
+    digest: 9a8ecd1333771d4aa89a72b09f1113dfc24e9951a8321d913933463ff6198faf
+    home: https://github.com/hauler-dev
+    icon: https://raw.githubusercontent.com/hauler-dev/hauler/main/static/rgs-hauler-logo-icon.svg
+    maintainers:
+    - email: hauler@ranchergovernment.com
+      name: Rancher Government
+      url: https://ranchergovernment.com
+    name: hauler-helm
+    sources:
+    - https://github.com/hauler-dev/hauler
+    - https://github.com/hauler-dev/hauler-helm
+    - https://github.com/hauler-dev/hauler-docs
+    type: application
+    urls:
+    - https://github.com/hauler-dev/hauler-helm/releases/download/hauler-helm-2.5.0/hauler-helm-2.5.0.tgz
+    version: 2.5.0
+  - annotations:
+      classification: UNCLASSIFIED
+    apiVersion: v2
     appVersion: 2.1.2
     created: "2026-10-14T19:58:20.689092202Z"
     description: Hauler Helm Chart - Airgap Swiss Army Knife
@@ -600,4 +622,4 @@ entries:
     urls:
     - https://github.com/hauler-dev/hauler-helm/releases/download/hauler-helm-1.0.4/hauler-helm-1.0.4.tgz
     version: 1.0.4
-generated: "2026-10-14T19:58:20.68931545Z"
+generated: "2026-12-24T17:12:57.740027386Z"
