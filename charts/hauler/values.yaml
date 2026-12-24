@@ -9,7 +9,7 @@ hauler:
 
   image:
     repository: hauler/hauler
-    tag: 2.1.2
+    tag: 2.2.0
   imagePullPolicy: Always
 
   initContainers:
@@ -29,7 +29,7 @@ hauler:
     enabled: false
     image:
       repository: hauler/hauler-debug
-      tag: 2.1.2
+      tag: 2.2.0
     imagePullPolicy: Always
     command: ["/bin/sh"]
     args: ["-c", "sleep infinity"]
@@ -41,11 +41,11 @@ haulerJobs:
   localNode:  # set the name of the Kube node (kubectl get nodes) which contains the hauls/manifests/stores if using "local.hauls", "local.manifests", or "store" below
   image:
     repository: hauler/hauler-debug
-    tag: 2.1.2
+    tag: 2.2.0
   imagePullPolicy: Always
   remote:  # remote refers to hauls/manifests accessible via URLs
     hauls:
-      # - path: https://raw.githubusercontent.com/hauler-dev/hauler/main/testdata/haul.tar.zst
+      # - path: https://path/to/haul.tar.zst
       #   name: remhaul.tar.zst
       # - path: https://path/to/additional-hauls.tar.zst
       #   name: additional-hauls.tar.zst
@@ -127,3 +127,33 @@ haulerRegistry:
       protocol: TCP
       port: 5000        # default port for the registry
       targetPort: 5000  # default port for the registry
+
+# Helm Chart Values for the Hauler Git Server (EXPERIMENTAL)
+# Docs: https://docs.hauler.dev/docs/hauler-usage/store/serve/git
+
+haulerGit:
+  enabled: false
+  port: 8090  # default port for the git server
+  replicas: 1
+  delayStart: 0  # how long for health checks to wait to start checking, in 15-second intervals
+
+  ingress:
+    enabled: true
+    # labels:
+    #   key: value
+    # annotations:
+    #   key: value
+    # ingressClassName: ""  # optional... uses default ingress class
+    hostname: git.ranchers.io
+    tls:
+      enabled: false
+      source: secret         # only supported source
+      secretName: tls-certs  # must be created outside of this chart
+
+  service:
+    enabled: true
+    type: ClusterIP
+    ports:
+      protocol: TCP
+      port: 8090        # default port for the git server
+      targetPort: 8090  # default port for the git server

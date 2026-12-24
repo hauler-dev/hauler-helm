@@ -4,7 +4,7 @@
 
 | Type        | Chart Version | App Version |
 | ----------- | ------------- | ----------- |
-| application | `2.4.2`       | `2.1.2`     |
+| application | `2.5.0`       | `2.2.0`     |
 
 ## Installing the Chart
 

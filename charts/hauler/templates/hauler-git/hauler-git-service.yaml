@@ -1,0 +1,25 @@
+{{- if and .Values.haulerGit.enabled .Values.haulerGit.service.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: hauler-git
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "hauler.labels" . | nindent 4 }}
+    {{- with .Values.hauler.labels -}}
+{{ toYaml . | nindent 4 }}
+    {{- end }}
+  annotations:
+    {{- with .Values.hauler.annotations -}}
+{{ toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    app: hauler-git
+  ports:
+    - name: hauler-git
+      protocol: {{ .Values.haulerGit.service.ports.protocol }}
+      port: {{ .Values.haulerGit.service.ports.port }}
+      targetPort: {{ .Values.haulerGit.service.ports.targetPort }}
+  type: {{ .Values.haulerGit.service.type }}
+{{- end }}
