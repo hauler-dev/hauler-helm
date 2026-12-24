@@ -1,0 +1,219 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Hauler Helm Chart Values",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "nameOverride": { "type": "string" },
+    "fullnameOverride": { "type": "string" },
+    "global": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "enum": ["standalone", "ha"] },
+        "imageRegistry": { "type": "string" },
+        "imagePullPolicy": { "enum": ["Always", "IfNotPresent", "Never"] },
+        "imagePullSecrets": { "type": "array" },
+        "logLevel": { "enum": ["", "trace", "debug", "info", "warn", "error"] },
+        "auditLevel": { "enum": ["", "none", "standard", "verbose"] },
+        "ignoreErrors": { "type": "boolean" },
+        "retries": { "$ref": "#/definitions/optionalCount" },
+        "concurrency": { "$ref": "#/definitions/optionalCount" },
+        "blobConcurrency": { "$ref": "#/definitions/optionalCount" },
+        "labels": { "type": "object" },
+        "annotations": { "type": "object" },
+        "nodeSelector": { "type": "object" },
+        "tolerations": { "type": "array" },
+        "priorityClassName": { "type": "string" },
+        "caBundle": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "configMapName": { "type": "string" },
+            "secretName": { "type": "string" },
+            "key": { "type": "string" }
+          }
+        }
+      }
+    },
+    "hauler": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": { "$ref": "#/definitions/image" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "pvc": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "accessModes": { "enum": ["", "ReadWriteMany", "ReadWriteOnce", "ReadWriteOncePod"] },
+                "storageClass": { "type": "string" },
+                "storageRequest": { "type": "string" },
+                "existingClaim": { "type": "string" }
+              }
+            }
+          }
+        },
+        "debug": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "image": { "$ref": "#/definitions/image" },
+            "storage": { "$ref": "#/definitions/storage" },
+            "nodeSelector": { "type": "object" },
+            "tolerations": { "type": "array" },
+            "priorityClassName": { "type": "string" },
+            "podLabels": { "type": "object" },
+            "podAnnotations": { "type": "object" }
+          }
+        }
+      }
+    },
+    "haulerJobs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "remote": { "$ref": "#/definitions/sources" },
+        "local": { "$ref": "#/definitions/sources" },
+        "store": { "type": ["string", "null"] },
+        "localNode": { "type": ["string", "null"] },
+        "reset": { "type": "boolean" },
+        "syncArgs": { "$ref": "#/definitions/stringList" },
+        "loadArgs": { "$ref": "#/definitions/stringList" },
+        "registryAuth": { "type": "string" },
+        "timeout": { "type": "string" },
+        "storage": { "$ref": "#/definitions/storage" },
+        "resources": { "type": "object" },
+        "nodeSelector": { "type": "object" },
+        "tolerations": { "type": "array" },
+        "priorityClassName": { "type": "string" },
+        "podLabels": { "type": "object" },
+        "podAnnotations": { "type": "object" }
+      }
+    },
+    "haulerRegistry": { "$ref": "#/definitions/server" },
+    "haulerFileserver": { "$ref": "#/definitions/server" },
+    "haulerGit": { "$ref": "#/definitions/server" }
+  },
+  "definitions": {
+    "optionalCount": {
+      "anyOf": [{ "type": "integer", "minimum": 0 }, { "const": "" }]
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "repository": { "type": "string" },
+        "tag": { "type": ["string", "number"] }
+      }
+    },
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["storageRequest"],
+      "properties": {
+        "storageClass": { "type": "string" },
+        "storageRequest": { "type": "string" }
+      }
+    },
+    "stringList": {
+      "type": ["array", "null"],
+      "items": { "type": ["string", "number", "boolean"] }
+    },
+    "sources": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "hauls": { "$ref": "#/definitions/sourceList" },
+        "manifests": { "$ref": "#/definitions/sourceList" }
+      }
+    },
+    "sourceList": {
+      "type": ["array", "null"],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path"],
+        "properties": {
+          "path": { "type": "string" },
+          "name": { "type": "string" }
+        }
+      }
+    },
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "replicas": { "$ref": "#/definitions/optionalCount" },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "readonly": { "type": "boolean" },
+        "serveArgs": { "$ref": "#/definitions/stringList" },
+        "storage": { "$ref": "#/definitions/storage" },
+        "tls": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "secretName": { "type": "string" }
+          }
+        },
+        "basicAuth": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "secretName": { "type": "string" },
+            "realm": { "type": "string" }
+          }
+        },
+        "service": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "type": { "enum": ["ClusterIP", "NodePort", "LoadBalancer"] },
+            "ports": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "protocol": { "enum": ["TCP", "UDP", "SCTP"] },
+                "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+                "targetPort": { "type": ["integer", "string"] }
+              }
+            }
+          }
+        },
+        "ingress": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "labels": { "type": "object" },
+            "annotations": { "type": "object" },
+            "ingressClassName": { "type": "string" },
+            "hostname": { "type": "string" },
+            "tls": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "source": { "enum": ["secret"] },
+                "secretName": { "type": "string" }
+              }
+            }
+          }
+        },
+        "delayStart": { "type": "integer", "minimum": 0 },
+        "resources": { "type": "object" },
+        "nodeSelector": { "type": "object" },
+        "tolerations": { "type": "array" },
+        "priorityClassName": { "type": "string" },
+        "podLabels": { "type": "object" },
+        "podAnnotations": { "type": "object" }
+      }
+    }
+  }
+}

@@ -1,8 +1,8 @@
 # Hauler Helm Chart
 
-| Type        | Chart Version | App Version |
-| ----------- | ------------- | ----------- |
-| application | `2.4.2`       | `2.1.2`     |
+| Type | Chart Version | App Version |
+| :---: | :---: | :---: |
+| application | `3.0.0` | `2.2.0` |
 
 ## Installing the Chart
 
@@ -10,7 +10,7 @@
 
 ```bash
 helm repo add hauler-helm https://hauler-dev.github.io/hauler-helm
-helm upgrade -i hauler hauler-helm/hauler -n hauler-system -f values.yaml
+helm upgrade -i hauler hauler-helm/hauler-helm -n hauler-system --create-namespace -f values.yaml
 ```
 
 ### Helm Install via Registry
@@ -18,14 +18,18 @@ helm upgrade -i hauler hauler-helm/hauler -n hauler-system -f values.yaml
 #### via GitHub Container Registry
 
 ```bash
-helm upgrade -i hauler oci://ghcr.io/hauler-dev/hauler-helm -n hauler-system -f values.yaml
+helm upgrade -i hauler oci://ghcr.io/hauler-dev/hauler-helm -n hauler-system --create-namespace -f values.yaml
 ```
 
 #### via DockerHub Container Registry
 
 ```bash
-helm upgrade -i hauler oci://docker.io/hauler/hauler-helm -n hauler-system -f values.yaml
+helm upgrade -i hauler oci://docker.io/hauler/hauler-helm -n hauler-system --create-namespace -f values.yaml
 ```
+
+## Configuration
+
+The chart deploys the hauler store, a hauler job that loads it from remote and local hauls and manifests, and the hauler registry, fileserver, and git servers. See the chart's README.md for storage, examples, and upgrading from 2.x, and values.yaml for every option.
 
 ## Helm Chart Deployment Status
 

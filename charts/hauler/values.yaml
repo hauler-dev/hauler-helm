@@ -1,60 +1,100 @@
 # Helm Chart Values for Hauler
 # Docs: https://hauler.dev
 
-hauler:
-  # labels:
-  #   key: value
-  # annotations:
-  #   key: value
+# optional... prefix for every resource name, required for more than one release in a namespace (defaults to hauler)
+fullnameOverride: ""
 
+global:
+  # standalone... every pod runs on the node with the data pvc (ReadWriteOnce)
+  # ha... server replicas spread across nodes (ReadWriteMany)
+  mode: standalone
+
+  # optional... registry prefix for every image, i.e. a disconnected and airgapped mirror
+  imageRegistry: ""
+  imagePullPolicy: IfNotPresent
+  imagePullSecrets: []
+  #   - name: registry-credentials
+
+  # hauler global flags for every hauler command in the chart
+  # optional... uses info (trace, debug, info, warn, error)
+  logLevel: ""
+  # optional... uses standard (none, standard, verbose)
+  auditLevel: ""
+  # warns and continues instead of failing on errors
+  ignoreErrors: false
+  # optional... uses 3
+  retries: ""
+  # optional... uses 5
+  concurrency: ""
+  # optional... uses 16, or derives from concurrency when set
+  blobConcurrency: ""
+
+  # optional... added to every resource
+  labels: {}
+  # optional... added to every resource
+  annotations: {}
+  # optional... added to every pod, unless set for the component
+  nodeSelector: {}
+  # optional... added to every pod, unless set for the component
+  tolerations: []
+  # optional... added to every pod, unless set for the component
+  priorityClassName: ""
+
+  # optional... configmap or secret with your own ca certificates, trusted by every hauler command along with the image's own
+  caBundle:
+    configMapName: ""
+    secretName: ""
+    # optional... uses ca.crt
+    key: ""
+
+hauler:
   image:
     repository: hauler/hauler
-    tag: 2.1.2
-  imagePullPolicy: Always
+    tag: 2.2.0
 
-  initContainers:
-    image:
-      repository: rancher/kubectl
-      tag: v1.36.2  # update to your kubernetes version
-    imagePullPolicy: Always
-    timeout: 1h
-
+  # the hauler store, loaded by the hauler jobs and copied by each server when it starts
   data:
     pvc:
-      accessModes: ReadWriteMany
-      # storageClass: longhorn # optional... will use default storage class
-      storageRequest: 48Gi  # recommended size of 3x the artifact(s)
+      # optional... uses ReadWriteOnce for standalone and ReadWriteMany for ha
+      accessModes: ""
+      # optional... uses the default storage class
+      storageClass: ""
+      # recommended size of the store
+      storageRequest: 48Gi
+      # optional... uses an existing pvc instead of creating one
+      existingClaim: ""
 
   debug:
     enabled: false
+    # also used for the shell steps in the hauler jobs and the servers' wait for them
     image:
       repository: hauler/hauler-debug
-      tag: 2.1.2
-    imagePullPolicy: Always
-    command: ["/bin/sh"]
-    args: ["-c", "sleep infinity"]
+      tag: 2.2.0
+    # the debug pod's own pvc for its working directory
+    storage:
+      # optional... uses hauler.data.pvc.storageClass
+      storageClass: ""
+      storageRequest: 1Gi
+    # optional... uses global.priorityClassName
+    priorityClassName: ""
+    # optional... added to the debug pod
+    podLabels: {}
+    podAnnotations: {}
 
 # Helm Chart Values for the Hauler Jobs
 # Docs: https://docs.hauler.dev/docs/introduction/quickstart
 
 haulerJobs:
-  localNode:  # set the name of the Kube node (kubectl get nodes) which contains the hauls/manifests/stores if using "local.hauls", "local.manifests", or "store" below
-  image:
-    repository: hauler/hauler-debug
-    tag: 2.1.2
-  imagePullPolicy: Always
-  remote:  # remote refers to hauls/manifests accessible via URLs
+  # remote refers to hauls/manifests accessible via URLs
+  remote:
     hauls:
       # - path: https://raw.githubusercontent.com/hauler-dev/hauler/main/testdata/haul.tar.zst
-      #   name: remhaul.tar.zst
       # - path: https://path/to/additional-hauls.tar.zst
-      #   name: additional-hauls.tar.zst
     manifests:
       # - path: https://raw.githubusercontent.com/hauler-dev/hauler/main/testdata/hauler-manifest.yaml
-      #   name: remhauler-manifest.yaml
       # - path: https://path/to/additional-manifests.yaml
-      #   name: additional-manifests.yaml
-  local:  # local refers to hauls/manifests accessible via the local filesystem/filepaths/filenames
+  # local refers to hauls/manifests on the local node, as a directory path and a file name
+  local:
     hauls:
       # - path: /usr/local/testdata/
       #   name: haul.tar.zst
@@ -65,65 +105,253 @@ haulerJobs:
       #   name: hauler-manifest.yaml
       # - path: /path/to/directory/
       #   name: additional-manifests.yaml
-  # store refers to a previously created hauler store directory and structure
-  # only the filepath is acceptable argument
-  store:  # /path/to/previously/created/hauler/store/directory/
+  # store refers to a previously created hauler store directory on the local node, which replaces the store's content
+  # /path/to/previously/created/hauler/store/directory/
+  store:
+  # name of the node with the files for "local" and "store" above
+  # must match the node's kubernetes.io/hostname label (kubectl get nodes -L kubernetes.io/hostname)
+  localNode:
 
-# Helm Chart Values for the Hauler Fileserver
-# Docs: https://docs.hauler.dev/docs/hauler-usage/store/serve/fileserver
+  # empties the store before loading... otherwise content is added to the existing store
+  reset: false
+  # optional... extra flags for hauler store sync
+  syncArgs: []
+  #   - --platform
+  #   - linux/amd64
+  # optional... extra flags for hauler store load
+  loadArgs: []
+  # optional... dockerconfigjson secret for private registries, must be created outside of this chart
+  registryAuth: ""
+  # how long the servers wait for the hauler jobs to load the store
+  timeout: 1h
 
-haulerFileserver:
-  enabled: true
-  port: 8080  # default port for the fileserver
-  replicas: 1
-  delayStart: 0  # how long for health checks to wait to start checking, 15-second intervals
-  ingress:
-    enabled: true
-    # labels:
-    #   key: value
-    # annotations:
-    #   key: value
-    # ingressClassName: ""  # optional... uses default ingress class
-    hostname: fileserver.ranchers.io
-    tls:
-      enabled: false
-      source: secret         # only supported source
-      secretName: tls-certs  # must be created outside of this chart
+  # the hauler jobs' own pvc for remote downloads and temporary files (/tmp), created and deleted with the pod
+  storage:
+    # optional... uses hauler.data.pvc.storageClass
+    storageClass: ""
+    # recommended size of the largest remote haul
+    storageRequest: 16Gi
 
-  service:
-    enabled: true
-    type: ClusterIP
-    ports:
-      protocol: TCP
-      port: 8080        # default port for the fileserver
-      targetPort: 8080  # default port for the fileserver
+  # optional... resource requests and limits
+  resources: {}
+  # optional... uses global.nodeSelector
+  nodeSelector: {}
+  # optional... uses global.tolerations
+  tolerations: []
+  # optional... uses global.priorityClassName
+  priorityClassName: ""
+  # optional... added to the pods
+  podLabels: {}
+  podAnnotations: {}
 
 # Helm Chart Values for the Hauler Registry
 # Docs: https://docs.hauler.dev/docs/hauler-usage/store/serve/registry
 
 haulerRegistry:
   enabled: true
-  port: 5000  # default port for the registry
-  replicas: 1
-  delayStart: 0  # how long for health checks to wait to start checking, in 15-second intervals
+  # optional... uses 1 for standalone and 3 for ha
+  replicas: ""
+  # default port for the registry
+  port: 5000
+  # pushed content stays on the replica and is lost when it restarts
+  readonly: true
+  # optional... extra flags for hauler store serve registry
+  serveArgs: []
 
-  ingress:
-    enabled: true
-    # labels:
-    #   key: value
-    # annotations:
-    #   key: value
-    # ingressClassName: ""  # optional... uses default ingress class
-    hostname: registry.ranchers.io
-    tls:
-      enabled: false
-      source: secret         # only supported source
-      secretName: tls-certs  # must be created outside of this chart
+  # each replica's own pvc for its copy of the store, created and deleted with the pod
+  storage:
+    # optional... uses hauler.data.pvc.storageClass
+    storageClass: ""
+    # recommended size of the store
+    storageRequest: 48Gi
+
+  tls:
+    # optional... tls secret, must be created outside of this chart
+    secretName: ""
+  basicAuth:
+    # optional... secret with an htpasswd key, must be created outside of this chart
+    secretName: ""
+    # optional... uses hauler-registry
+    realm: ""
 
   service:
     enabled: true
     type: ClusterIP
     ports:
       protocol: TCP
-      port: 5000        # default port for the registry
-      targetPort: 5000  # default port for the registry
+      # default port for the registry
+      port: 5000
+      # default port for the registry
+      targetPort: 5000
+
+  ingress:
+    enabled: true
+    # optional... added to the ingress
+    labels: {}
+    # optional... added to the ingress
+    annotations: {}
+    # optional... uses the default ingress class
+    ingressClassName: ""
+    hostname: registry.example.com
+    tls:
+      enabled: false
+      # only supported source
+      source: secret
+      # must be created outside of this chart
+      secretName: tls-certs
+
+  # how many 15 second startup checks to allow while the server copies the store
+  delayStart: 40
+
+  # optional... resource requests and limits
+  resources: {}
+  # optional... uses global.nodeSelector
+  nodeSelector: {}
+  # optional... uses global.tolerations
+  tolerations: []
+  # optional... uses global.priorityClassName
+  priorityClassName: ""
+  # optional... added to the pods
+  podLabels: {}
+  podAnnotations: {}
+
+# Helm Chart Values for the Hauler Fileserver
+# Docs: https://docs.hauler.dev/docs/hauler-usage/store/serve/fileserver
+
+haulerFileserver:
+  enabled: true
+  # optional... uses 1 for standalone and 3 for ha
+  replicas: ""
+  # default port for the fileserver
+  port: 8080
+  # optional... extra flags for hauler store serve fileserver
+  serveArgs: []
+  #   - --timeout
+  #   - "120"
+
+  # each replica's own pvc for its copy of the files and charts, created and deleted with the pod
+  storage:
+    # optional... uses hauler.data.pvc.storageClass
+    storageClass: ""
+    # recommended size of the files and charts in the store
+    storageRequest: 16Gi
+
+  tls:
+    # optional... tls secret, must be created outside of this chart
+    secretName: ""
+  basicAuth:
+    # optional... secret with an htpasswd key, must be created outside of this chart
+    secretName: ""
+    # optional... uses hauler-fileserver
+    realm: ""
+
+  service:
+    enabled: true
+    type: ClusterIP
+    ports:
+      protocol: TCP
+      # default port for the fileserver
+      port: 8080
+      # default port for the fileserver
+      targetPort: 8080
+
+  ingress:
+    enabled: true
+    # optional... added to the ingress
+    labels: {}
+    # optional... added to the ingress
+    annotations: {}
+    # optional... uses the default ingress class
+    ingressClassName: ""
+    hostname: fileserver.example.com
+    tls:
+      enabled: false
+      # only supported source
+      source: secret
+      # must be created outside of this chart
+      secretName: tls-certs
+
+  # how many 15 second startup checks to allow while the server copies the store
+  delayStart: 40
+
+  # optional... resource requests and limits
+  resources: {}
+  # optional... uses global.nodeSelector
+  nodeSelector: {}
+  # optional... uses global.tolerations
+  tolerations: []
+  # optional... uses global.priorityClassName
+  priorityClassName: ""
+  # optional... added to the pods
+  podLabels: {}
+  podAnnotations: {}
+
+# Helm Chart Values for the Hauler Git Server
+# Docs: https://docs.hauler.dev/docs/hauler-usage/store/serve/git
+
+haulerGit:
+  # (EXPERIMENTAL) serves the git repositories in the store
+  enabled: false
+  # optional... uses 1 for standalone and 3 for ha
+  replicas: ""
+  # default port for the git server
+  port: 8090
+  # optional... extra flags for hauler store serve git
+  serveArgs: []
+
+  # each replica's own pvc for its copy of the git repositories, created and deleted with the pod
+  storage:
+    # optional... uses hauler.data.pvc.storageClass
+    storageClass: ""
+    # recommended size of the git repositories in the store
+    storageRequest: 8Gi
+
+  tls:
+    # optional... tls secret, must be created outside of this chart
+    secretName: ""
+  basicAuth:
+    # optional... secret with an htpasswd key, must be created outside of this chart
+    secretName: ""
+    # optional... uses hauler-git
+    realm: ""
+
+  service:
+    enabled: true
+    type: ClusterIP
+    ports:
+      protocol: TCP
+      # default port for the git server
+      port: 8090
+      # default port for the git server
+      targetPort: 8090
+
+  ingress:
+    enabled: true
+    # optional... added to the ingress
+    labels: {}
+    # optional... added to the ingress
+    annotations: {}
+    # optional... uses the default ingress class
+    ingressClassName: ""
+    hostname: git.example.com
+    tls:
+      enabled: false
+      # only supported source
+      source: secret
+      # must be created outside of this chart
+      secretName: tls-certs
+
+  # how many 15 second startup checks to allow while the server copies the store
+  delayStart: 40
+
+  # optional... resource requests and limits
+  resources: {}
+  # optional... uses global.nodeSelector
+  nodeSelector: {}
+  # optional... uses global.tolerations
+  tolerations: []
+  # optional... uses global.priorityClassName
+  priorityClassName: ""
+  # optional... added to the pods
+  podLabels: {}
+  podAnnotations: {}

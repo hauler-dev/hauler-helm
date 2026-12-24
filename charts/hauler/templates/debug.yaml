@@ -1,0 +1,43 @@
+{{- if .Values.hauler.debug.enabled }}
+{{- $app := printf "%s-debug" (include "hauler.fullname" .) }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $app }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "hauler.labels" . | nindent 4 }}
+  {{- with include "hauler.annotations" (dict "root" .) | trim }}{{- . | nindent 2 }}{{- end }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ $app }}
+      {{- include "hauler.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- include "hauler.podMetadata" (dict "root" . "cfg" .Values.hauler.debug "app" $app) | nindent 6 }}
+    spec:
+      {{- with include "hauler.imagePullSecrets" . }}{{- . | nindent 6 }}{{- end }}
+      serviceAccountName: {{ include "hauler.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with include "hauler.priorityClassName" (dict "root" . "cfg" .Values.hauler.debug) | trim }}{{- . | nindent 6 }}{{- end }}
+      {{- include "hauler.podSecurityContext" . | nindent 6 }}
+      {{- with include "hauler.scheduling" (dict "root" . "cfg" .Values.hauler.debug) | trim }}{{- . | nindent 6 }}{{- end }}
+      containers:
+        - name: {{ $app }}
+          image: {{ include "hauler.image" (dict "root" . "image" .Values.hauler.debug.image) }}
+          imagePullPolicy: {{ include "hauler.imagePullPolicy" . }}
+          command: ["sleep", "infinity"]
+          env:
+            # the debug image works from /home/hauler, so point hauler at the store
+            - name: HAULER_STORE_DIR
+              value: /store
+            {{- with include "hauler.env" . | trim }}{{- . | nindent 12 }}{{- end }}
+          {{- include "hauler.containerSecurityContext" . | nindent 10 }}
+          volumeMounts:
+            {{- include "hauler.mounts" (dict "root" .) | nindent 12 }}
+      restartPolicy: Always
+      volumes:
+        {{- include "hauler.volumes" (dict "root" . "storage" .Values.hauler.debug.storage) | nindent 8 }}
+{{- end }}

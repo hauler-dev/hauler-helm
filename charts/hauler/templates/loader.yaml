@@ -1,0 +1,163 @@
+{{- $j := .Values.haulerJobs }}
+{{- $haulerImage := include "hauler.image" (dict "root" . "image" .Values.hauler.image) }}
+{{- $debugImage := include "hauler.image" (dict "root" . "image" .Values.hauler.debug.image) }}
+{{- $localManifests := dig "local" "manifests" list $j | default list }}
+{{- $localHauls := dig "local" "hauls" list $j | default list }}
+{{- $syncArgs := list }}
+{{- range ($j.syncArgs | default list) }}
+{{- $syncArgs = append $syncArgs (toString .) }}
+{{- end }}
+{{- $loadArgs := list }}
+{{- range ($j.loadArgs | default list) }}
+{{- $loadArgs = append $loadArgs (toString .) }}
+{{- end }}
+{{- $steps := list }}
+{{- range $i, $m := (dig "remote" "manifests" list $j | default list) }}
+{{- $steps = append $steps (dict "name" (printf "hauler-sync-remote-manifest-%d" $i) "args" (concat (list "store" "sync" "--filename" ($m.path | required "haulerJobs.remote.manifests[].path is required")) $syncArgs)) }}
+{{- end }}
+{{- range $i, $m := $localManifests }}
+{{- $steps = append $steps (dict "name" (printf "hauler-sync-local-manifest-%d" $i) "args" (concat (list "store" "sync" "--filename" (printf "/local/manifest-%d/%s" $i ($m.name | required "haulerJobs.local.manifests[].name is required"))) $syncArgs)) }}
+{{- end }}
+{{- range $i, $h := (dig "remote" "hauls" list $j | default list) }}
+{{- $steps = append $steps (dict "name" (printf "hauler-load-remote-haul-%d" $i) "args" (concat (list "store" "load" "--filename" ($h.path | required "haulerJobs.remote.hauls[].path is required")) $loadArgs)) }}
+{{- end }}
+{{- range $i, $h := $localHauls }}
+{{- $steps = append $steps (dict "name" (printf "hauler-load-local-haul-%d" $i) "args" (concat (list "store" "load" "--filename" (printf "/local/haul-%d/%s" $i ($h.name | required "haulerJobs.local.hauls[].name is required"))) $loadArgs)) }}
+{{- end }}
+{{- $steps = append $steps (dict "name" "hauler-store-info" "args" (list "store" "info")) }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "hauler.jobs.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "hauler.labels" . | nindent 4 }}
+  {{- with include "hauler.annotations" (dict "root" .) | trim }}{{- . | nindent 2 }}{{- end }}
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      {{- include "hauler.podMetadata" (dict "root" . "cfg" $j "app" (printf "%s-loader" (include "hauler.fullname" .))) | nindent 6 }}
+    spec:
+      restartPolicy: OnFailure
+      {{- with include "hauler.imagePullSecrets" . }}{{- . | nindent 6 }}{{- end }}
+      serviceAccountName: {{ include "hauler.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with include "hauler.priorityClassName" (dict "root" . "cfg" $j) | trim }}{{- . | nindent 6 }}{{- end }}
+      {{- include "hauler.podSecurityContext" . | nindent 6 }}
+      {{- with include "hauler.scheduling" (dict "root" . "cfg" $j "isJob" true) | trim }}{{- . | nindent 6 }}{{- end }}
+      initContainers:
+        # prepares the store for hauler... the servers' marker is removed first so none copies a store mid load
+        - name: hauler-setup
+          image: {{ $debugImage }}
+          imagePullPolicy: {{ include "hauler.imagePullPolicy" . }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              rm -f /store/.loaded-*
+              {{- if or $j.reset $j.store }}
+              echo "emptying the store"
+              # the debug image has no find, so loop over every entry and keep the volume's lost+found
+              for f in /store/* /store/.[!.]* /store/..?*; do
+                if [ -e "$f" ] && [ "$f" != /store/lost+found ]; then rm -rf "$f"; fi
+              done
+              {{- end }}
+              {{- with $j.store }}
+              echo "copying the store from {{ . }}"
+              # skips hauler's lock files, which are only readable by their owner
+              for f in /local/store/* /local/store/.[!.]* /local/store/..?*; do
+                case "$f" in *.lock) continue ;; esac
+                if [ -e "$f" ]; then cp -R "$f" /store/; fi
+              done
+              {{- end }}
+              if [ ! -f /store/index.json ]; then
+                echo "creating an empty store"
+                mkdir -p /store/blobs/sha256
+                printf '%s' '{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[]}' > /store/index.json
+              fi
+              echo "hauler setup completed"
+          {{- include "hauler.containerSecurityContext" . | nindent 10 }}
+          volumeMounts:
+            {{- include "hauler.mounts" (dict "root" .) | nindent 12 }}
+            {{- if $j.store }}
+            - name: local-store
+              mountPath: /local/store
+              readOnly: true
+            {{- end }}
+        {{- range $steps }}
+        - name: {{ .name }}
+          image: {{ $haulerImage }}
+          imagePullPolicy: {{ include "hauler.imagePullPolicy" $ }}
+          args:
+            {{- toYaml .args | nindent 12 }}
+          {{- with include "hauler.env" $ | trim }}
+          env:
+            {{- . | nindent 12 }}
+          {{- end }}
+          {{- with $j.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- include "hauler.containerSecurityContext" $ | nindent 10 }}
+          volumeMounts:
+            {{- include "hauler.mounts" (dict "root" $) | nindent 12 }}
+            {{- range $i, $m := $localManifests }}
+            - name: local-manifest-{{ $i }}
+              mountPath: /local/manifest-{{ $i }}
+              readOnly: true
+            {{- end }}
+            {{- range $i, $h := $localHauls }}
+            - name: local-haul-{{ $i }}
+              mountPath: /local/haul-{{ $i }}
+              readOnly: true
+            {{- end }}
+            {{- if $j.registryAuth }}
+            - name: registry-auth
+              mountPath: /home/hauler/.docker
+              readOnly: true
+            {{- end }}
+        {{- end }}
+      containers:
+        # tells the servers the store is loaded
+        - name: hauler-complete
+          image: {{ $debugImage }}
+          imagePullPolicy: {{ include "hauler.imagePullPolicy" . }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              touch {{ include "hauler.jobs.marker" . }}
+              echo "hauler jobs completed"
+          {{- include "hauler.containerSecurityContext" . | nindent 10 }}
+          volumeMounts:
+            - name: hauler-data
+              mountPath: /store
+      volumes:
+        {{- include "hauler.volumes" (dict "root" . "storage" $j.storage) | nindent 8 }}
+        {{- with $j.registryAuth }}
+        - name: registry-auth
+          secret:
+            secretName: {{ . }}
+            items:
+              - key: .dockerconfigjson
+                path: config.json
+        {{- end }}
+        {{- with $j.store }}
+        - name: local-store
+          hostPath:
+            path: {{ . }}
+            type: Directory
+        {{- end }}
+        {{- range $i, $m := $localManifests }}
+        - name: local-manifest-{{ $i }}
+          hostPath:
+            path: {{ $m.path | required "haulerJobs.local.manifests[].path is required" }}
+            type: Directory
+        {{- end }}
+        {{- range $i, $h := $localHauls }}
+        - name: local-haul-{{ $i }}
+          hostPath:
+            path: {{ $h.path | required "haulerJobs.local.hauls[].path is required" }}
+            type: Directory
+        {{- end }}

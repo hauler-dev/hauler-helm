@@ -1,0 +1,19 @@
+{{- if not .Values.hauler.data.pvc.existingClaim }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "hauler.dataClaimName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "hauler.labels" . | nindent 4 }}
+  {{- with include "hauler.annotations" (dict "root" .) | trim }}{{- . | nindent 2 }}{{- end }}
+spec:
+  accessModes:
+    - {{ include "hauler.accessMode" . }}
+  {{- with .Values.hauler.data.pvc.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.hauler.data.pvc.storageRequest }}
+{{- end }}

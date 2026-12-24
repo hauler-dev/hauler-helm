@@ -18,4 +18,4 @@ The script "test-maker.sh" can be used to help create output files based off of 
 
 ## See also
 
-.github/workflows/helm-test.yaml in this repo
+.github/workflows/tests.yaml in this repo
