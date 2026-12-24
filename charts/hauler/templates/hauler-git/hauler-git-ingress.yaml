@@ -1,0 +1,43 @@
+{{- if and .Values.haulerGit.enabled .Values.haulerGit.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hauler-git
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "hauler.labels" . | nindent 4 -}}
+    {{- with .Values.hauler.labels -}}
+{{ toYaml . | nindent 4 }}
+    {{- end }}
+    {{- with .Values.haulerGit.ingress.labels -}}
+{{ toYaml . | nindent 4 }}
+    {{- end }}
+  annotations:
+    {{- with .Values.hauler.annotations -}}
+{{ toYaml . | nindent 4 }}
+    {{- end }}
+    {{- with .Values.haulerGit.ingress.annotations -}}
+{{ toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  {{- if .Values.haulerGit.ingress.ingressClassName }}
+  ingressClassName: {{ .Values.haulerGit.ingress.ingressClassName }}
+  {{- end }}
+  rules:
+  - host: {{ .Values.haulerGit.ingress.hostname }}
+    http:
+      paths:
+      - backend:
+          service:
+            name: hauler-git
+            port:
+              number: {{ .Values.haulerGit.service.ports.targetPort }}
+        path: /
+        pathType: Prefix
+  {{- if .Values.haulerGit.ingress.tls.enabled }}
+  tls:
+  - hosts:
+    - {{ .Values.haulerGit.ingress.hostname }}
+    secretName: {{ .Values.haulerGit.ingress.tls.secretName }}
+  {{- end }}
+{{- end }}
