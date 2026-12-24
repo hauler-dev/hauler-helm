@@ -45,7 +45,7 @@ haulerJobs:
   imagePullPolicy: Always
   remote:  # remote refers to hauls/manifests accessible via URLs
     hauls:
-      # - path: https://raw.githubusercontent.com/hauler-dev/hauler/main/testdata/haul.tar.zst
+      # - path: https://path/to/haul.tar.zst
       #   name: remhaul.tar.zst
       # - path: https://path/to/additional-hauls.tar.zst
       #   name: additional-hauls.tar.zst
