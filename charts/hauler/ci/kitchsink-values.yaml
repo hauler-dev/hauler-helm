@@ -8,8 +8,6 @@ hauler:
 
 haulerJobs:
   remote:
-    hauls:
-      - path: https://raw.githubusercontent.com/hauler-dev/hauler/main/testdata/haul.tar.zst
     manifests:
       - path: https://raw.githubusercontent.com/hauler-dev/hauler-helm/main/charts/hauler/ci/test-manifest.yaml
   local:

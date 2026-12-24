@@ -83,7 +83,7 @@ haulerJobs:
     manifests:
       - path: https://raw.githubusercontent.com/hauler-dev/hauler/main/testdata/hauler-manifest.yaml
     hauls:
-      - path: https://raw.githubusercontent.com/hauler-dev/hauler/main/testdata/haul.tar.zst
+      - path: https://path/to/haul.tar.zst
   local:
     hauls:
       - path: /opt/hauls/

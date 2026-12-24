@@ -88,7 +88,7 @@ haulerJobs:
   # remote refers to hauls/manifests accessible via URLs
   remote:
     hauls:
-      # - path: https://raw.githubusercontent.com/hauler-dev/hauler/main/testdata/haul.tar.zst
+      # - path: https://path/to/haul.tar.zst
       # - path: https://path/to/additional-hauls.tar.zst
     manifests:
       # - path: https://raw.githubusercontent.com/hauler-dev/hauler/main/testdata/hauler-manifest.yaml

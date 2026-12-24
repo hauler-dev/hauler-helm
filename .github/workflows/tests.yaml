@@ -49,10 +49,11 @@ jobs:
       - name: Fetch and Prepare Test Files
         run: |
           mkdir -pv /tmp/tests/store
-          echo "Download local-haul.tar.zst"
-          curl -o /tmp/tests/local-haul.tar.zst https://raw.githubusercontent.com/hauler-dev/hauler/main/testdata/haul.tar.zst
-          echo "Download local-manifest.yaml"
-          curl -o /tmp/tests/local-manifest.yaml https://raw.githubusercontent.com/hauler-dev/hauler-helm/main/charts/hauler/ci/test-manifest2.yaml
+          echo "Create local-haul.tar.zst from store-manifest.yaml"
+          hauler store -s /tmp/tests/build sync --filename charts/hauler/ci/store-manifest.yaml
+          hauler store -s /tmp/tests/build save --filename /tmp/tests/local-haul.tar.zst
+          echo "Copy local-manifest.yaml"
+          cp -v charts/hauler/ci/test-manifest2.yaml /tmp/tests/local-manifest.yaml
           echo "Create local store"
           hauler store -s /tmp/tests/store load --filename /tmp/tests/local-haul.tar.zst
           echo "Store built in /tmp/tests/store"
