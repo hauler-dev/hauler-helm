@@ -76,7 +76,8 @@ jobs:
           COUNTER=0
           MAXWAIT=36  # This is roughly 3 minutes of not working
           echo -n "waiting for registries to start"
-          while kubectl get po -A -lapp=hauler-registry -ojsonpath='{.items[*].status.containerStatuses[*].ready}' | grep -q "false"
+          # pods still in their init containers have no container status, so wait on the pod's ready condition
+          while ! kubectl wait --for=condition=Ready pod -A -lapp=hauler-registry --timeout=5s > /dev/null 2>&1
           do
             echo -n . ; sleep 5;
             COUNTER=$((COUNTER+1))
@@ -105,7 +106,8 @@ jobs:
           done
           echo
           echo -n "waiting for fileservers to start"
-          while kubectl get po -A -lapp=hauler-fileserver -ojsonpath='{.items[*].status.containerStatuses[*].ready}' | grep -q "false"
+          # pods still in their init containers have no container status, so wait on the pod's ready condition
+          while ! kubectl wait --for=condition=Ready pod -A -lapp=hauler-fileserver --timeout=5s > /dev/null 2>&1
           do
             echo -n . ; sleep 1;
             COUNTER=$((COUNTER+1))
