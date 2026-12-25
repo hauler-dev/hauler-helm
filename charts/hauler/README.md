@@ -42,7 +42,7 @@ helm upgrade -i hauler oci://docker.io/hauler/hauler-helm -n hauler-system --cre
 
 Every install, upgrade, and rollback runs a new hauler job that loads the store, then restarts the servers. Each server waits for the hauler job, copies the store onto its own pvc, and serves that copy, so the running servers keep serving until the new ones are ready.
 
-The chart runs the `hauler/hauler` image as built, on its own paths, and uses `hauler/hauler-debug` only for steps that need a shell (copying local files, preparing the store, and waiting for the hauler job).
+The chart runs the `hauler/hauler` image as built, on its own paths, and uses `hauler/hauler-debug` only for steps that need a shell (preparing the store, marking it loaded, and waiting for the hauler job). It sets `HOME=/home/hauler` so images built without a home directory work too.
 
 See [values.yaml](values.yaml) for every option and its default.
 
@@ -51,11 +51,11 @@ See [values.yaml](values.yaml) for every option and its default.
 | Pvc | Values | Default | Mounted At |
 | :---: | :---: | :---: | :---: |
 | `hauler-data` | `hauler.data.pvc` | 48Gi | `/store`, the hauler store |
-| one per hauler job | `haulerJobs.storage` | 48Gi | `/tmp` and `/home/hauler`... size it to the largest haul |
+| one per hauler job | `haulerJobs.storage` | 16Gi | `/tmp` and `/home/hauler`... size it to the largest remote haul |
 | one per registry pod | `haulerRegistry.storage` | 48Gi | `/registry`, its copy of the store, plus `/tmp` and `/home/hauler` |
 | one per fileserver pod | `haulerFileserver.storage` | 16Gi | `/fileserver`, its copy of the files and charts, plus `/tmp` and `/home/hauler` |
 | one per git pod | `haulerGit.storage` | 8Gi | `/git`, its copy of the git repositories, plus `/tmp` and `/home/hauler` |
-| one per debug pod | `hauler.debug.storage` | 4Gi | `/tmp` and `/home/hauler` |
+| one per debug pod | `hauler.debug.storage` | 1Gi | `/tmp` and `/home/hauler` |
 
 The pod pvcs are generic ephemeral volumes... Kubernetes creates each one with its pod and deletes it with the pod. They use `hauler.data.pvc.storageClass` unless their own `storageClass` is set, and need a storage class that provisions volumes on demand.
 
@@ -90,7 +90,7 @@ haulerJobs:
         name: haul.tar.zst
 ```
 
-Content is added to the existing store. Set `haulerJobs.reset: true` to empty it first, and a `haulerJobs.store` always replaces it.
+Content is added to the existing store. Set `haulerJobs.reset: true` to empty it first, and a `haulerJobs.store` always replaces it. Local hauls, manifests, and stores are mounted read only from `localNode`, so they are never copied to a staging volume.
 
 ### Disconnected and Airgapped Image Mirror
 
@@ -100,6 +100,26 @@ global:
   imagePullSecrets:
     - name: registry-credentials
 ```
+
+### Priority Class, Pod Labels, and Your Own CA
+
+```bash
+kubectl create configmap internal-ca -n hauler-system --from-file=ca.crt=internal-ca.pem
+```
+
+```yaml
+global:
+  priorityClassName: high-priority
+  caBundle:
+    configMapName: internal-ca
+haulerRegistry:
+  podLabels:
+    team: platform
+  podAnnotations:
+    example.com/scrape: "true"
+```
+
+Each component's `priorityClassName` overrides `global.priorityClassName`. The ca bundle is added to the image's own trusted certificates for every hauler command, so remote content behind an internal ca loads without skipping tls verification. Use `secretName` instead of `configMapName` for a secret, and `key` when the file isn't named `ca.crt`.
 
 ### Registry with Basic Auth and TLS
 
@@ -134,7 +154,8 @@ haulerRegistry:
 - `hauler.labels` and `hauler.annotations` are now `global.labels` and `global.annotations`
 - `hauler.debug.command` and `hauler.debug.args` are gone... the debug pod runs a shell that sleeps
 - the servers run with a read only root filesystem, and their probes use tcp so they also work with basic auth and tls
-- `haulerGit`, `global`, and each server's `tls`, `basicAuth`, `serveArgs`, and `storage` are new
+- `delayStart` now counts the 15 second startup checks allowed while a server copies the store, and defaults to 40... drop a 2.x `delayStart: 0`, which allows only 3
+- `global` (with `priorityClassName` and `caBundle`) and each server's `tls`, `basicAuth`, `serveArgs`, `storage`, `priorityClassName`, `podLabels`, and `podAnnotations` are new
 
 ## Helm Chart Deployment Status
 
